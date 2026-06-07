@@ -191,7 +191,17 @@ label{font-size:12px;color:var(--gray);display:block;margin-bottom:3px}
 .compare-a{flex:1;font-weight:600;text-align:center}
 .compare-b{flex:1;font-weight:600;text-align:center}
 .better{color:var(--green)}.worse{color:var(--red)}.same-val{color:var(--gray)}
-.sync-indicator{font-size:10px;color:var(--gray);text-align:center;padding:4px 0}
+.weight-entry{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #f0ede8}
+.weight-entry:last-child{border-bottom:none}
+.weight-entry-date{font-size:11px;color:var(--gray)}
+.weight-entry-val{font-size:14px;font-weight:600}
+.weight-entry-bf{font-size:10px;color:var(--purple);margin-top:1px}
+.macro-notif-bar{background:linear-gradient(135deg,#fce8ef,#f0e8fe);border-radius:11px;padding:10px 12px;margin-bottom:10px;font-size:12px;border:1px solid #f0d0e0;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bf-guide{font-size:11px;color:var(--purple);background:#f0e8fe;border-radius:7px;padding:8px 10px;margin-top:7px;line-height:1.6;display:none}
+.weight-graph-wrap{margin:8px 0;border-radius:10px;background:#fafafa;border:1px solid #f0ede8;overflow:hidden;display:none}
+.zone-progress-row{display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid #f0ede8;font-size:12px}
+.zone-progress-row:last-child{border-bottom:none}
+
 .saving{color:var(--amber)}.saved{color:var(--green)}.save-err{color:var(--red)}
 .loading-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;background:var(--bg)}
 .spinner{width:40px;height:40px;border:3px solid var(--pink-light);border-top-color:var(--pink);border-radius:50%;animation:spin .8s linear infinite}
@@ -240,6 +250,7 @@ label{font-size:12px;color:var(--gray);display:block;margin-bottom:3px}
     <button class="btn btn-primary" onclick="goTo('profile')">Set up profile</button>
   </div>
   <div id="dashboard" style="display:none">
+    <div id="macro-notif-banner" class="macro-notif-bar" style="display:none"></div>
     <div class="card">
       <div class="cal-big">
         <div class="cal-num" id="cals-remaining">—</div>
@@ -253,6 +264,10 @@ label{font-size:12px;color:var(--gray);display:block;margin-bottom:3px}
       <div class="progress-bar"><div class="progress-fill" id="cal-progress" style="background:var(--pink);width:0%"></div></div>
       <div class="mode-badge" id="mode-badge"></div>
       <div id="balance-badge" style="text-align:center;font-size:11px;margin-top:3px;display:none"></div>
+      <div style="margin-top:10px;padding-top:10px;border-top:1px solid #f0ede8;display:flex;align-items:center;justify-content:space-between">
+        <div id="dash-weight-info" style="font-size:12px;color:var(--gray)">No weight logged</div>
+        <button class="btn-sm btn-pink-sm" onclick="openWeightLogModal()">Log weight</button>
+      </div>
     </div>
     <div class="macro-rings">
       <div class="ring-card"><div class="ring-label">Protein</div><div class="ring-val" id="p-eaten" style="color:var(--pink)">0g</div><div class="ring-sub" id="p-tgt">of —g</div></div>
@@ -376,6 +391,11 @@ label{font-size:12px;color:var(--gray);display:block;margin-bottom:3px}
 <!-- PROFILE -->
 <div class="screen" id="screen-profile">
   <div class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px"><div class="card-title" style="margin-bottom:0">Weight history</div><button class="btn-sm btn-pink-sm" onclick="openWeightLogModal()">Log weight</button></div>
+    <div id="weight-history-list"><div class="empty-state">No weight entries yet</div></div>
+    <div class="weight-graph-wrap" id="weight-graph-wrap"><canvas id="weight-graph" height="80"></canvas></div>
+  </div>
+  <div class="card">
     <div class="card-title">Basic info</div>
     <div class="row" style="margin-bottom:9px"><div class="field" style="margin-bottom:0"><label>Height unit</label><select id="p-height-unit" onchange="toggleHeightUnit()"><option value="cm">cm</option><option value="ft">ft / in</option></select></div><div></div></div>
     <div class="field" id="height-cm-field"><label>Height (cm)</label><input type="number" id="p-height-cm" placeholder="150"/></div>
@@ -416,6 +436,31 @@ label{font-size:12px;color:var(--gray);display:block;margin-bottom:3px}
 </div>
 
 <!-- MODALS -->
+<!-- WEIGHT LOG MODAL -->
+<div class="modal-bg" id="modal-weight-log"><div class="modal">
+  <button class="modal-close" onclick="closeModal('modal-weight-log')">×</button>
+  <div class="modal-title">Log weight</div>
+  <div class="field"><label>Weight</label>
+    <div style="display:flex;gap:8px"><input type="number" id="wl-weight" placeholder="65" step="0.1" style="flex:1"/><select id="wl-unit" style="width:70px"><option value="kg">kg</option><option value="lbs">lbs</option></select></div>
+  </div>
+  <div class="field">
+    <label>Body fat % <span style="color:var(--gray);font-weight:400">(optional — improves macro accuracy)</span></label>
+    <input type="number" id="wl-bf" placeholder="e.g. 26" min="3" max="60" step="0.5"/>
+    <button onclick="document.getElementById('bf-guide').style.display=document.getElementById('bf-guide').style.display==='none'?'block':'none'" style="background:none;border:none;color:var(--purple);font-size:11px;cursor:pointer;margin-top:4px;padding:0">? How do I estimate my body fat %</button>
+    <div id="bf-guide" class="bf-guide">
+      <strong>Women — approximate guide:</strong><br>
+      15–20% — Very lean, visible abs, athletic build<br>
+      21–25% — Fit, some muscle definition visible<br>
+      26–30% — Average, soft but healthy, curves present<br>
+      31–35% — Slightly above average, softer midsection<br>
+      36–40% — Higher body fat, less definition<br>
+      40%+ — Higher end, significant fat coverage<br><br>
+      If you train regularly and are on a recomp goal, you're likely in the <strong>24–30%</strong> range. Even a rough estimate is fine — it just makes your protein target more accurate.
+    </div>
+  </div>
+  <button class="btn btn-primary" onclick="saveWeightEntry()">Save</button>
+</div></div>
+
 <div class="modal-bg" id="modal-food"><div class="modal">
   <button class="modal-close" onclick="closeModal('modal-food')">×</button>
   <div class="modal-title" id="food-modal-title">Add food</div>
@@ -624,9 +669,10 @@ label{font-size:12px;color:var(--gray);display:block;margin-bottom:3px}
 
 <div class="modal-bg" id="modal-measure-history"><div class="modal">
   <button class="modal-close" onclick="closeModal('modal-measure-history')">×</button>
-  <div class="modal-title">Measurement history</div>
-  <div class="toggle-tab"><button class="active-tab" onclick="switchMeasureTab('list',this)">All entries</button><button class="inactive-tab" onclick="switchMeasureTab('compare',this)">Compare latest vs previous</button></div>
-  <div id="measure-tab-list"></div>
+  <div class="modal-title">Measurements & progress</div>
+  <div class="toggle-tab"><button class="active-tab" onclick="switchMeasureTab('progress',this)">Zone progress</button><button class="inactive-tab" onclick="switchMeasureTab('list',this)">History</button><button class="inactive-tab" onclick="switchMeasureTab('compare',this)">Compare</button></div>
+  <div id="measure-tab-progress"></div>
+  <div id="measure-tab-list" style="display:none"></div>
   <div id="measure-tab-compare" style="display:none"></div>
 </div></div>
 
@@ -719,6 +765,8 @@ async function loadData(){
       if(Array.isArray(state.savedMeals)){const a=state.savedMeals;state.savedMeals={};a.forEach((m,i)=>state.savedMeals['m'+i]=m);}
       if(!state.savedExercises)state.savedExercises={};
       if(!state.goals)state.goals={};
+      if(!state.weightHistory)state.weightHistory=[];
+      if(!state.macroNotif)state.macroNotif=null;
       ZONES.forEach(z=>{if(!state.goals[z.id])state.goals[z.id]='maintain';});
       if(!state.supplements||!state.supplements.length)state.supplements=DEFAULT_SUPPS.map(s=>({...s}));
     }
@@ -894,7 +942,7 @@ const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const COLOUR_GROUPS=[{id:'green',label:'Greens',desc:'Spinach, broccoli, kale, cucumber, peas',color:'#2da870'},{id:'red',label:'Reds & Oranges',desc:'Tomatoes, carrots, capsicum, oranges, mango',color:'#e84040'},{id:'purple',label:'Purples & Blues',desc:'Blueberries, eggplant, red cabbage, beetroot',color:'#7a30c0'},{id:'white',label:'Whites & Browns',desc:'Garlic, onion, mushrooms, wholegrains, legumes',color:'#8a7a6a'}];
 const DEFAULT_SUPPS=[{id:'creatine',name:'Creatine',note:'0 kcal — 3–5g daily'},{id:'vitd',name:'Vitamin D',note:'0 kcal'},{id:'magnesium',name:'Magnesium',note:'0 kcal'},{id:'fishoil',name:'Fish oil',note:'~9 kcal per 1g capsule'}];
 
-function getDefaultState(){return{profile:null,goals:{},todayFood:[],todayExercise:[],savedMeals:{},savedExercises:{},proteinBumps:{},carbBumps:{},calBurned:{},history:{},measurementHistory:[],netBalance:0,balanceMethod:null,dailyAdjustments:{},overageChosenToday:false,lastActiveDate:null,dayStatuses:{},supplements:DEFAULT_SUPPS.map(s=>({...s})),suppChecked:{},colourChecked:{},proteinUnderStreak:0,summaryShownToday:false};}
+function getDefaultState(){return{profile:null,goals:{},todayFood:[],todayExercise:[],savedMeals:{},savedExercises:{},proteinBumps:{},carbBumps:{},calBurned:{},history:{},measurementHistory:[],weightHistory:[],macroNotif:null,netBalance:0,balanceMethod:null,dailyAdjustments:{},overageChosenToday:false,lastActiveDate:null,dayStatuses:{},supplements:DEFAULT_SUPPS.map(s=>({...s})),suppChecked:{},colourChecked:{},proteinUnderStreak:0,summaryShownToday:false};}
 let state=getDefaultState();
 let macroTargets={protein:120,carbs:200,fat:60,fibre:25};
 let nudgeShownToday={protein:false,fat:false,fibre:false,carbs:false};
@@ -1002,7 +1050,7 @@ function renderSuppManageList(){const c=document.getElementById('supp-manage-lis
 function addSupplement(){const name=document.getElementById('supp-new-name').value.trim();if(!name)return;const note=document.getElementById('supp-new-note').value.trim();const id='s'+Date.now();if(!state.supplements)state.supplements=[];state.supplements.push({id,name,note});save();document.getElementById('supp-new-name').value='';document.getElementById('supp-new-note').value='';renderSuppManageList();renderSuppChecklist();}
 function deleteSupp(i){state.supplements.splice(i,1);save();renderSuppManageList();renderSuppChecklist();}
 
-function goTo(s){document.querySelectorAll('.screen').forEach(el=>el.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(el=>el.classList.remove('active'));document.getElementById('screen-'+s).classList.add('active');document.getElementById('nav-'+s).classList.add('active');if(s==='home'){renderDashboard();checkMacroNudges();}if(s==='history'){calViewDate=new Date();renderCalendar();}if(s==='meals'){renderSavedMealsList();renderSavedExList();}if(s==='explore')initExplore();if(s==='profile')loadProfileForm();}
+function goTo(s){document.querySelectorAll('.screen').forEach(el=>el.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(el=>el.classList.remove('active'));document.getElementById('screen-'+s).classList.add('active');document.getElementById('nav-'+s).classList.add('active');if(s==='home'){renderDashboard();checkMacroNudges();}if(s==='history'){calViewDate=new Date();renderCalendar();}if(s==='meals'){renderSavedMealsList();renderSavedExList();}if(s==='explore')initExplore();if(s==='profile'){loadProfileForm();renderWeightHistory();}}
 
 function initExplore(){switchExploreSection('food',document.querySelector('#explore-main-tabs .explore-tab'));}
 function switchExploreSection(sec,btn){['food','macro','vitamin','compare'].forEach(s=>document.getElementById('explore-'+s).style.display='none');document.getElementById('explore-'+sec).style.display='block';document.querySelectorAll('#explore-main-tabs .explore-tab').forEach(b=>b.classList.remove('active'));if(btn)btn.classList.add('active');if(sec==='food')renderFoodExplorer();if(sec==='macro')renderMacroGuide();if(sec==='vitamin')renderVitaminGuide();if(sec==='compare')renderCompare();}
@@ -1075,7 +1123,29 @@ function updateSplitInfo(){const type=document.getElementById('ex-type').value;c
 document.addEventListener('input',e=>{if(e.target.id==='ex-protein-bump')updateSplitInfo();if(e.target.id==='qty-pct')updateQtyPreview();if(e.target.id==='explore-add-grams'&&exploreAddFood){const g=parseFloat(e.target.value)||0;const f=exploreAddFood;const r=v=>Math.round(v*g/100*10)/10;document.getElementById('explore-add-preview').innerHTML=g>0?`<strong>For ${g}g:</strong> ${r(f.cal)} kcal · ${r(f.p)}g P · ${r(f.c)}g C · ${r(f.f)}g F · ${r(f.fi)}g fibre`:'Enter grams to see calculated values';}});
 
 function getWeightKg(){if(!state.profile)return 65;let w=state.profile.weight||65;if(state.profile['weight-unit']==='lbs')w*=0.453592;return w;}
-function renderDashboard(){if(!state.profile){document.getElementById('no-profile-msg').style.display='block';document.getElementById('dashboard').style.display='none';return;}document.getElementById('no-profile-msg').style.display='none';document.getElementById('dashboard').style.display='block';calcTargets();const target=getTodayCalTarget(),eaten=getTodayEaten(),burned=getTodayBurned();const rem=target-eaten;const isOver=rem<0;document.getElementById('cals-remaining').textContent=Math.abs(rem);document.getElementById('cals-remaining').style.color=isOver?'var(--red)':'var(--pink)';document.getElementById('cals-label').textContent=isOver?'calories over today':'calories remaining today';document.getElementById('dash-target').textContent=target;document.getElementById('dash-eaten').textContent=eaten;document.getElementById('dash-burned').textContent=burned;const pct=Math.min(100,Math.round((eaten/target)*100));document.getElementById('cal-progress').style.width=pct+'%';document.getElementById('cal-progress').style.background=isOver?'var(--red)':'var(--pink)';const modeLabels={deficit:'Calorie deficit — fat loss',surplus:'Calorie surplus — muscle building',recomp:'Recomp — maintenance + high protein',maintenance:'Maintenance calories'};const modeColors={deficit:'var(--red)',surplus:'var(--green)',recomp:'var(--purple)',maintenance:'var(--gray)'};const mode=state.calMode||'maintenance';const mb=document.getElementById('mode-badge');mb.textContent=modeLabels[mode];mb.style.color=modeColors[mode];const adj=state.dailyAdjustments[dateKey(0)]||0;const bb=document.getElementById('balance-badge');if(adj!==0){bb.style.display='block';bb.textContent=adj>0?`+${adj} kcal credit today`:`${adj} kcal adjustment today`;bb.style.color=adj>0?'var(--green)':'var(--red)';}else bb.style.display='none';const protT=getTodayProteinTarget(),carbT=getTodayCarbTarget(),fatT=getTodayFatTarget();const targets=[protT,carbT,fatT,25];const ids=['p','c','f','fi'];const macroKeys=['protein','carbs','fat','fibre'];const colors=['var(--pink)','var(--amber)','var(--purple)','var(--green)'];ids.forEach((k,i)=>{const e=getMacroEaten(macroKeys[i]),t=targets[i];const el=document.getElementById(k+'-eaten');el.textContent=e+'g';const isGood=(macroKeys[i]==='fibre'&&e>=t);el.style.color=isGood?'var(--green)':(e>t&&macroKeys[i]!=='fibre')?'var(--red)':colors[i];document.getElementById(k+'-tgt').textContent='of '+t+'g';});const pb=state.proteinBumps[dateKey(0)]||0,cb=state.carbBumps[dateKey(0)]||0;if(pb>0)document.getElementById('p-tgt').textContent=`of ${protT}g (+${Math.round(pb)}g ex)`;if(cb>0)document.getElementById('c-tgt').textContent=`of ${carbT}g (+${Math.round(cb)}g ex)`;const fl=document.getElementById('food-log-list');fl.innerHTML=state.todayFood.length?state.todayFood.map((f,i)=>`<div class="log-item"><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${f.name}</div><div style="font-size:11px;color:var(--gray)">${f.cals} kcal · ${f.protein}g P · ${f.carbs}g C · ${f.fat}g F</div></div><button class="log-save" onclick="saveExistingFoodAsMeal(${i},'${dateKey(0)}')">Save</button><button class="log-edit" onclick="openFoodModal(${i},'${dateKey(0)}')">✎</button><button class="log-del" onclick="deleteFoodFromDay(${i},'${dateKey(0)}')">×</button></div>`).join(''):'<div class="empty-state">Nothing logged yet</div>';const el=document.getElementById('ex-log-list');el.innerHTML=state.todayExercise.length?state.todayExercise.map((e,i)=>`<div class="log-item"><span class="tag tag-${e.type}" style="flex-shrink:0">${EX_CONFIG[e.type]?.label||e.type}</span><div style="flex:1;min-width:0;margin-left:3px"><div style="font-size:13px;font-weight:500">${e.name}</div><div style="font-size:11px;color:var(--gray)">${e.cals} kcal · +${e.proteinBump}g P · +${e.carbBump}g C → ${e.calDay}</div></div><button class="log-edit" onclick="openExModal(${i},'${dateKey(0)}')">✎</button><button class="log-del" onclick="deleteExFromDay(${i},'${dateKey(0)}')">×</button></div>`).join(''):'<div class="empty-state">No exercise logged</div>';document.getElementById('header-sub').textContent=(isOver?'⚠️ ':'')+Math.abs(rem)+' kcal '+(isOver?'over':'left')+' today';renderSuppChecklist();renderColourChecklist();}
+function renderDashboard(){if(!state.profile){document.getElementById('no-profile-msg').style.display='block';document.getElementById('dashboard').style.display='none';return;}document.getElementById('no-profile-msg').style.display='none';document.getElementById('dashboard').style.display='block';calcTargets();const target=getTodayCalTarget(),eaten=getTodayEaten(),burned=getTodayBurned();const rem=target-eaten;const isOver=rem<0;document.getElementById('cals-remaining').textContent=Math.abs(rem);document.getElementById('cals-remaining').style.color=isOver?'var(--red)':'var(--pink)';document.getElementById('cals-label').textContent=isOver?'calories over today':'calories remaining today';document.getElementById('dash-target').textContent=target;document.getElementById('dash-eaten').textContent=eaten;document.getElementById('dash-burned').textContent=burned;const pct=Math.min(100,Math.round((eaten/target)*100));document.getElementById('cal-progress').style.width=pct+'%';document.getElementById('cal-progress').style.background=isOver?'var(--red)':'var(--pink)';const modeLabels={deficit:'Calorie deficit — fat loss',surplus:'Calorie surplus — muscle building',recomp:'Recomp — maintenance + high protein',maintenance:'Maintenance calories'};const modeColors={deficit:'var(--red)',surplus:'var(--green)',recomp:'var(--purple)',maintenance:'var(--gray)'};const mode=state.calMode||'maintenance';const mb=document.getElementById('mode-badge');mb.textContent=modeLabels[mode];mb.style.color=modeColors[mode];const adj=state.dailyAdjustments[dateKey(0)]||0;const bb=document.getElementById('balance-badge');if(adj!==0){bb.style.display='block';bb.textContent=adj>0?`+${adj} kcal credit today`:`${adj} kcal adjustment today`;bb.style.color=adj>0?'var(--green)':'var(--red)';}else bb.style.display='none';const protT=getTodayProteinTarget(),carbT=getTodayCarbTarget(),fatT=getTodayFatTarget();const targets=[protT,carbT,fatT,25];const ids=['p','c','f','fi'];const macroKeys=['protein','carbs','fat','fibre'];const colors=['var(--pink)','var(--amber)','var(--purple)','var(--green)'];ids.forEach((k,i)=>{const e=getMacroEaten(macroKeys[i]),t=targets[i];const el=document.getElementById(k+'-eaten');el.textContent=e+'g';const isGood=(macroKeys[i]==='fibre'&&e>=t);el.style.color=isGood?'var(--green)':(e>t&&macroKeys[i]!=='fibre')?'var(--red)':colors[i];document.getElementById(k+'-tgt').textContent='of '+t+'g';});const pb=state.proteinBumps[dateKey(0)]||0,cb=state.carbBumps[dateKey(0)]||0;if(pb>0)document.getElementById('p-tgt').textContent=`of ${protT}g (+${Math.round(pb)}g ex)`;if(cb>0)document.getElementById('c-tgt').textContent=`of ${carbT}g (+${Math.round(cb)}g ex)`;const fl=document.getElementById('food-log-list');fl.innerHTML=state.todayFood.length?state.todayFood.map((f,i)=>`<div class="log-item"><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${f.name}</div><div style="font-size:11px;color:var(--gray)">${f.cals} kcal · ${f.protein}g P · ${f.carbs}g C · ${f.fat}g F</div></div><button class="log-save" onclick="saveExistingFoodAsMeal(${i},'${dateKey(0)}')">Save</button><button class="log-edit" onclick="openFoodModal(${i},'${dateKey(0)}')">✎</button><button class="log-del" onclick="deleteFoodFromDay(${i},'${dateKey(0)}')">×</button></div>`).join(''):'<div class="empty-state">Nothing logged yet</div>';const el=document.getElementById('ex-log-list');el.innerHTML=state.todayExercise.length?state.todayExercise.map((e,i)=>`<div class="log-item"><span class="tag tag-${e.type}" style="flex-shrink:0">${EX_CONFIG[e.type]?.label||e.type}</span><div style="flex:1;min-width:0;margin-left:3px"><div style="font-size:13px;font-weight:500">${e.name}</div><div style="font-size:11px;color:var(--gray)">${e.cals} kcal · +${e.proteinBump}g P · +${e.carbBump}g C → ${e.calDay}</div></div><button class="log-edit" onclick="openExModal(${i},'${dateKey(0)}')">✎</button><button class="log-del" onclick="deleteExFromDay(${i},'${dateKey(0)}')">×</button></div>`).join(''):'<div class="empty-state">No exercise logged</div>';document.getElementById('header-sub').textContent=(isOver?'⚠️ ':'')+Math.abs(rem)+' kcal '+(isOver?'over':'left')+' today';renderSuppChecklist();renderColourChecklist();
+  // weight display on dashboard
+  const dwEl=document.getElementById('dash-weight-info');
+  if(dwEl){
+    if(state.weightHistory&&state.weightHistory.length){
+      const lw=state.weightHistory[0];
+      const unit=(state.profile&&state.profile['weight-unit'])||lw.unit;
+      let dispW=lw.weight;if(lw.unit!==unit)dispW=unit==='kg'?lw.weight*0.453592:lw.weight/0.453592;
+      dispW=Math.round(dispW*10)/10;
+      const lean=lw.bf?` · Lean: ${Math.round(getLeanMassKg()*10)/10}kg`:'';
+      const bfStr=lw.bf?` · BF: ${lw.bf}%`:'';
+      dwEl.innerHTML=`<strong>${dispW}${unit}</strong>${bfStr}${lean}`;
+    } else {dwEl.textContent='No weight logged yet';}
+  }
+  // macro notification banner
+  const nb=document.getElementById('macro-notif-banner');
+  if(nb){
+    if(state.macroNotif&&state.macroNotif.date===dateKey(0)){
+      nb.style.display='flex';
+      nb.innerHTML=`<span>🔄 <strong>Macros updated!</strong> Protein: ${state.macroNotif.from}g → <strong>${state.macroNotif.to}g</strong> based on your new weight.</span><button onclick="state.macroNotif=null;save();document.getElementById('macro-notif-banner').style.display='none'" style="background:none;border:none;color:var(--pink-dark);cursor:pointer;font-size:18px;flex-shrink:0">×</button>`;
+    } else nb.style.display='none';
+  }
+}
 
 function openStartFreshModal(){document.getElementById('modal-start-fresh').classList.add('show');}
 function confirmStartFresh(){closeModal('modal-start-fresh');performStartFresh(true);}
@@ -1100,11 +1170,26 @@ function setGoal(zoneId,goal,btn){
   });
   calcTargets();save();
 }
+function getLatestWeightKg(){
+  if(state.weightHistory&&state.weightHistory.length){
+    const e=state.weightHistory[0];
+    return e.unit==='lbs'?e.weight*0.453592:e.weight;
+  }
+  return getWeightKg();
+}
+function getLeanMassKg(){
+  const wKg=getLatestWeightKg();
+  if(state.weightHistory&&state.weightHistory.length&&state.weightHistory[0].bf>0){
+    return Math.round(wKg*(1-state.weightHistory[0].bf/100)*10)/10;
+  }
+  return wKg;
+}
 function calcTargets(){
   if(!state.profile)return;
   const p=state.profile;
   const h=p['height-cm-val']||p['height-cm']||170;
-  const w=getWeightKg();
+  const w=getLatestWeightKg();
+  const leanMass=getLeanMassKg();
   const a=p.age||25;
   const g=p.gender||'female';
   let bmr=g==='male'?(10*w+6.25*h-5*a+5):(10*w+6.25*h-5*a-161);
@@ -1120,14 +1205,124 @@ function calcTargets(){
   else if(hasRecomp){state.calMode='recomp';}
   else{state.calMode='maintenance';}
   const protMulti={deficit:2.2,surplus:1.8,recomp:2.4,maintenance:1.6};
-  macroTargets.protein=Math.round(w*(protMulti[state.calMode]||1.6));
+  const usingLean=state.weightHistory&&state.weightHistory.length&&state.weightHistory[0].bf>0;
+  const baseForProtein=usingLean?leanMass:w;
+  const newProtein=Math.round(baseForProtein*(protMulti[state.calMode]||1.6));
+  if(macroTargets.protein>0&&Math.abs(newProtein-macroTargets.protein)>=2){
+    state.macroNotif={from:macroTargets.protein,to:newProtein,date:dateKey(0)};
+  }
+  macroTargets.protein=newProtein;
   macroTargets.fat=Math.round((state.tdee*0.25)/9);
   macroTargets.carbs=Math.round((state.tdee-macroTargets.protein*4-macroTargets.fat*9)/4);
   macroTargets.fibre=25;
 }
 
+function openWeightLogModal(){
+  if(state.profile)document.getElementById('wl-unit').value=state.profile['weight-unit']||'kg';
+  document.getElementById('wl-weight').value='';
+  document.getElementById('wl-bf').value='';
+  document.getElementById('bf-guide').style.display='none';
+  document.getElementById('modal-weight-log').classList.add('show');
+}
+function saveWeightEntry(){
+  const w=parseFloat(document.getElementById('wl-weight').value);
+  const unit=document.getElementById('wl-unit').value;
+  const bf=parseFloat(document.getElementById('wl-bf').value)||null;
+  if(!w||w<=0){alert('Please enter a valid weight.');return;}
+  if(!state.weightHistory)state.weightHistory=[];
+  const oldProtein=macroTargets.protein;
+  // remove existing entry for today
+  state.weightHistory=state.weightHistory.filter(e=>e.date!==dateKey(0));
+  state.weightHistory.unshift({date:dateKey(0),weight:w,unit,bf,timestamp:new Date().toISOString()});
+  calcTargets();
+  save();
+  closeModal('modal-weight-log');
+  renderWeightHistory();
+  renderDashboard();
+}
+function renderWeightHistory(){
+  const list=document.getElementById('weight-history-list');
+  if(!list)return;
+  const h=state.weightHistory||[];
+  if(!h.length){list.innerHTML='<div class="empty-state">No weight entries yet</div>';const gw=document.getElementById('weight-graph-wrap');if(gw)gw.style.display='none';return;}
+  const unit=(state.profile&&state.profile['weight-unit'])||'kg';
+  const toUnit=v=>unit==='lbs'?v/0.453592:v;
+  const toKg=e=>e.unit==='lbs'?e.weight*0.453592:e.weight;
+  const startKg=toKg(h[h.length-1]);
+  const latestKg=toKg(h[0]);
+  const diffKg=latestKg-startKg;
+  const diffDisplay=Math.round(toUnit(diffKg)*10)/10;
+  const sign=diffKg>0?'+':'';
+  const diffColor=diffKg<0?'var(--green)':diffKg>0?'var(--amber)':'var(--gray)';
+  list.innerHTML=`<div style="font-size:12px;color:var(--gray);margin-bottom:8px">Since start: <strong style="color:${diffColor}">${sign}${diffDisplay}${unit}</strong></div>`+
+    h.slice(0,5).map(e=>{
+      let dispW=e.weight;
+      if(e.unit!==unit)dispW=unit==='kg'?e.weight*0.453592:e.weight/0.453592;
+      dispW=Math.round(dispW*10)/10;
+      const lean=e.bf?Math.round(toKg(e)*(1-e.bf/100)*10)/10:null;
+      return`<div class="weight-entry"><div><div class="weight-entry-date">${formatDateLabel(e.date)}</div>${e.bf?`<div class="weight-entry-bf">BF: ${e.bf}% · Lean mass: ${lean}kg</div>`:''}</div><div class="weight-entry-val">${dispW}${unit}</div></div>`;
+    }).join('');
+  if(h.length>5)list.innerHTML+=`<div style="font-size:11px;color:var(--gray);text-align:center;padding:6px">+${h.length-5} older entries</div>`;
+  drawWeightGraph();
+}
+function drawWeightGraph(){
+  const h=state.weightHistory||[];
+  const wrap=document.getElementById('weight-graph-wrap');
+  if(!wrap)return;
+  if(h.length<2){wrap.style.display='none';return;}
+  wrap.style.display='block';
+  const canvas=document.getElementById('weight-graph');
+  canvas.width=wrap.offsetWidth||340;canvas.height=80;
+  const ctx=canvas.getContext('2d');
+  const pts=h.slice().reverse().slice(-12);
+  const vals=pts.map(e=>e.unit==='lbs'?e.weight*0.453592:e.weight);
+  const mn=Math.min(...vals)-0.5,mx=Math.max(...vals)+0.5;
+  const W=canvas.width,H=canvas.height,pad=16;
+  ctx.clearRect(0,0,W,H);
+  ctx.strokeStyle='#e8547a';ctx.lineWidth=2;ctx.beginPath();
+  pts.forEach((_,i)=>{
+    const x=pad+(i/(pts.length-1||1))*(W-pad*2);
+    const y=H-pad-((vals[i]-mn)/(mx-mn||1))*(H-pad*2);
+    i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+  pts.forEach((_,i)=>{
+    const x=pad+(i/(pts.length-1||1))*(W-pad*2);
+    const y=H-pad-((vals[i]-mn)/(mx-mn||1))*(H-pad*2);
+    ctx.fillStyle='#e8547a';ctx.beginPath();ctx.arc(x,y,3,0,Math.PI*2);ctx.fill();
+  });
+}
+
 function openMeasureLogModal(){buildGoalZones();document.getElementById('modal-measure-log').classList.add('show');}
-function openMeasureHistoryModal(){renderMeasureHistory();document.getElementById('modal-measure-history').classList.add('show');}
+function openMeasureHistoryModal(){renderMeasureProgress();renderMeasureHistory();document.getElementById('modal-measure-history').classList.add('show');}
+function renderMeasureProgress(){
+  const el=document.getElementById('measure-tab-progress');
+  const h=state.measurementHistory||[];
+  if(h.length<2){el.innerHTML='<div class="empty-state">Need at least 2 entries to show zone progress</div>';return;}
+  const latest=h[0],prev=h[1];
+  // recomp detection
+  const waistDiff=latest.waist&&prev.waist?latest.waist-prev.waist:null;
+  const gluteDiff=latest.glute&&prev.glute?latest.glute-prev.glute:null;
+  let recompMsg='';
+  if(waistDiff!==null&&gluteDiff!==null&&waistDiff<0&&gluteDiff>0){
+    recompMsg=`<div style="background:#eaf7f0;border-radius:10px;padding:10px;font-size:12px;margin-bottom:10px;color:#1a6040">✅ <strong>Recomp happening!</strong> Waist shrinking + Gluteal growing — this is exactly what muscle gain + fat loss looks like. Keep going! 🎉</div>`;
+  }
+  el.innerHTML=recompMsg+ZONES.map(z=>{
+    const lv=latest[z.id],pv=prev[z.id];
+    if(!lv&&!pv)return'';
+    const goal=state.goals[z.id]||'maintain';
+    const diff=lv&&pv?+(lv-pv).toFixed(1):null;
+    let trend='→',trendColor='var(--gray)',onTrack=false,statusText='No change';
+    if(diff!==null&&diff!==0){
+      onTrack=(goal==='lose'&&diff<0)||(goal==='build'&&diff>0)||(goal==='recomp'&&diff<0);
+      if(goal==='maintain')onTrack=Math.abs(diff)<1;
+      trend=diff<0?'↓':'↑';
+      trendColor=onTrack?'var(--green)':'var(--red)';
+      statusText=onTrack?'✅ On track':'⚠️ Needs attention';
+    }
+    return`<div class="zone-progress-row"><div><div style="font-weight:500">${z.label}</div><div style="font-size:11px;color:var(--gray)">Goal: ${goal} · ${statusText}</div></div><div style="text-align:right"><div style="font-size:16px;color:${trendColor}">${trend}</div>${diff!==null&&diff!==0?`<div style="font-size:11px;color:${trendColor}">${diff>0?'+':''}${diff}cm</div>`:''}</div></div>`;
+  }).join('');
+}
 function saveMeasurementLog(){
   const entry={date:dateKey(0)};
   ZONES.forEach(z=>{const v=parseFloat(document.getElementById('ml-'+z.id).value)||0;if(v)entry[z.id]=v;});
@@ -1146,7 +1341,10 @@ function renderMeasureHistory(){
   const latest=h[0],prev=h[1];
   comp.innerHTML=`<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--gray);margin-bottom:10px"><span>Latest: ${formatDateLabel(latest.date)}</span><span>Previous: ${formatDateLabel(prev.date)}</span></div>${ZONES.filter(z=>latest[z.id]||prev[z.id]).map(z=>{const lv=latest[z.id]||0,pv=prev[z.id]||0;const diff=lv-pv;const cls=diff<0?'report-good':diff>0?'report-bad':'';return`<div class="report-row"><span class="report-label">${z.label}</span><div style="text-align:right"><div class="report-val">${lv||'—'}cm vs ${pv||'—'}cm</div><div class="report-val ${cls}" style="font-size:11px">${diff!==0?(diff>0?'+':'')+diff.toFixed(1)+'cm':'No change'}</div></div></div>`;}).join('')}`;
 }
-function switchMeasureTab(tab,btn){document.getElementById('measure-tab-list').style.display=tab==='list'?'block':'none';document.getElementById('measure-tab-compare').style.display=tab==='compare'?'block':'none';document.querySelectorAll('#modal-measure-history .toggle-tab button').forEach(b=>{b.className=b===btn?'active-tab':'inactive-tab';});}
+function switchMeasureTab(tab,btn){
+  ['progress','list','compare'].forEach(t=>{const el=document.getElementById('measure-tab-'+t);if(el)el.style.display=t===tab?'block':'none';});
+  document.querySelectorAll('#modal-measure-history .toggle-tab button').forEach(b=>{b.className=b===btn?'active-tab':'inactive-tab';});
+}
 
 function deleteAccount(){document.getElementById('modal-delete-account').classList.add('show');}
 
